@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<meta name="theme-color" content="#1a237e"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="متجر الملابس"/>
+<title>متجر الملابس</title>
+<link rel="manifest" href="manifest.json"/>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet"/>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+body{background:#f5f6fa;font-family:'Cairo','Segoe UI',sans-serif;direction:rtl}
+input,select,button,textarea{font-family:'Cairo','Segoe UI',sans-serif;outline:none}
+input:focus,select:focus,textarea:focus{border-color:#1a237e!important;box-shadow:0 0 0 3px rgba(26,35,126,.1)}
+input,textarea{-webkit-user-select:text;user-select:text}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-thumb{background:#ddd;border-radius:4px}
+#root{min-height:100vh}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect}=React;
+const gid=()=>Date.now().toString(36)+Math.random().toString(36).substr(2);
+const today=()=>new Date().toISOString().split("T")[0];
+const fmtDate=(d)=>{try{return new Date(d).toLocaleDateString("ar-EG")}catch{return d}};
+const fmtNum=(n)=>Number(n||0).toLocaleString("ar-EG",{minimumFractionDigits:2});
+const num=(v)=>Number(v)||0;
+
+const DEFAULT_LOOKUPS={
+  types:[{id:"t1",name:"قميص"},{id:"t2",name:"بنطلون"},{id:"t3",name:"فستان"},{id:"t4",name:"جاكيت"},{id:"t5",name:"تيشيرت"},{id:"t6",name:"بلوزة"},{id:"t7",name:"شورت"},{id:"t8",name:"معطف"}],
+  colors:[{id:"c1",name:"أبيض"},{id:"c2",name:"أسود"},{id:"c3",name:"أزرق"},{id:"c4",name:"أحمر"},{id:"c5",name:"أخضر"},{id:"c6",name:"رمادي"},{id:"c7",name:"بني"},{id:"c8",name:"بيج"},{id:"c9",name:"وردي"},{id:"c10",name:"أصفر"}],
+  sizes:[{id:"s1",name:"XS"},{id:"s2",name:"S"},{id:"s3",name:"M"},{id:"s4",name:"L"},{id:"s5",name:"XL"},{id:"s6",name:"XXL"},{id:"s7",name:"38"},{id:"s8",name:"40"},{id:"s9",name:"42"},{id:"s10",name:"44"}]
+};
+
+const initData=()=>{
+  try{const s=localStorage.getItem("clothingApp_v3");if(s)return JSON.parse(s)}catch{}
+  return{products:[],customers:[],suppliers:[],invoices:[],returns:[],purchases:[],deprecations:[],payments:[],treasury:[],salaries:[],lookups:DEFAULT_LOOKUPS,settings:{shopName:"متجر الملابس",ownerPhone:""}};
+};
+const getLN=(arr,id)=>(arr||[]).find(x=>x.id===id)?.name||id||"—";
+
+// ── STYLES ──
+const S={
+  app:{maxWidth:480,margin:"0 auto",minHeight:"100vh",background:"#f5f6fa",fontFamily:"'Cairo','Segoe UI',sans-serif",direction:"rtl"},
+  header:{background:"linear-gradient(135deg,#1a237e,#283593)",color:"#fff",padding:"13px 16px",display:"flex",justifyContent:"space-between",alignItems:"center",position:"sticky",top:0,zIndex:100,boxShadow:"0 2px 8px rgba(0,0,0,.2)"},
+  headerTitle:{fontSize:17,fontWeight:700},
+  content:{paddingBottom:80},
+  bottomNav:{position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:"#fff",borderTop:"1px solid #e0e0e0",display:"flex",justifyContent:"space-around",zIndex:100,boxShadow:"0 -2px 8px rgba(0,0,0,.08)"},
+  navBtn:{flex:1,display:"flex",flexDirection:"column",alignItems:"center",padding:"5px 0 3px",border:"none",background:"transparent",cursor:"pointer",color:"#9e9e9e",minWidth:0},
+  navBtnActive:{color:"#1a237e"},
+  navLabel:{fontSize:9,marginTop:1,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",maxWidth:46},
+  toast:{position:"fixed",bottom:90,left:"50%",transform:"translateX(-50%)",color:"#fff",padding:"10px 24px",borderRadius:24,fontWeight:600,zIndex:999,fontSize:14,boxShadow:"0 4px 12px rgba(0,0,0,.2)",whiteSpace:"nowrap"},
+  pageWrap:{padding:"4px 0 8px"},
+  pageHeader:{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"0 12px 6px"},
+  pageTitle:{margin:0,fontSize:19,fontWeight:700,color:"#1a237e",padding:"8px 12px 0"},
+  sectionTitle:{margin:"6px 0 4px",fontSize:14,fontWeight:700,color:"#37474f"},
+  search:{display:"block",width:"calc(100% - 24px)",margin:"0 12px 8px",padding:"9px 13px",borderRadius:12,border:"1.5px solid #e0e0e0",fontSize:14,background:"#fff",boxSizing:"border-box"},
+  filterSelect:{flex:"1 0 80px",padding:"6px 8px",borderRadius:8,border:"1.5px solid #e0e0e0",fontSize:12,background:"#fff",cursor:"pointer"},
+  formCard:{margin:"0 12px 8px",background:"#fff",borderRadius:16,padding:14,boxShadow:"0 2px 8px rgba(0,0,0,.06)"},
+  formTitle:{margin:"0 0 10px",fontSize:15,fontWeight:700,color:"#1a237e"},
+  field:{marginBottom:8},
+  label:{display:"block",fontSize:12,color:"#666",marginBottom:3,fontWeight:600},
+  input:{width:"100%",padding:"9px 11px",borderRadius:10,border:"1.5px solid #e0e0e0",fontSize:14,background:"#fafafa",boxSizing:"border-box",direction:"rtl"},
+  textarea:{width:"100%",padding:"9px 11px",borderRadius:10,border:"1.5px solid #e0e0e0",fontSize:14,background:"#fafafa",boxSizing:"border-box",direction:"rtl",minHeight:70,resize:"vertical"},
+  formBtns:{display:"flex",gap:8,marginTop:10},
+  saveBtn:{flex:1,padding:"10px 0",background:"linear-gradient(135deg,#1a237e,#283593)",color:"#fff",border:"none",borderRadius:10,fontWeight:700,fontSize:14,cursor:"pointer"},
+  cancelBtn:{flex:1,padding:"10px 0",background:"#f5f5f5",color:"#555",border:"none",borderRadius:10,fontWeight:600,fontSize:14,cursor:"pointer"},
+  listRow:{display:"flex",alignItems:"center",gap:8,padding:"10px 12px",background:"#fff",margin:"0 12px 6px",borderRadius:12,boxShadow:"0 1px 4px rgba(0,0,0,.05)"},
+  rowTitle:{fontWeight:600,fontSize:14,color:"#212121"},
+  rowSub:{fontSize:12,color:"#9e9e9e",marginTop:2},
+  rowActions:{display:"flex",gap:6},
+  editBtn:{padding:"6px 10px",background:"#e3f2fd",border:"none",borderRadius:8,cursor:"pointer",fontSize:15},
+  delBtn:{padding:"6px 10px",background:"#fce4ec",border:"none",borderRadius:8,cursor:"pointer",fontSize:15},
+  greenBtn:{padding:"6px 10px",background:"#e8f5e9",border:"none",borderRadius:8,cursor:"pointer",fontSize:15},
+  addBtn:{padding:"8px 13px",background:"linear-gradient(135deg,#1a237e,#283593)",color:"#fff",border:"none",borderRadius:10,fontWeight:700,fontSize:13,cursor:"pointer",whiteSpace:"nowrap"},
+  badge:{background:"#e8eaf6",color:"#3949ab",padding:"2px 7px",borderRadius:6,fontSize:12,fontWeight:700},
+  chip:{display:"inline-block",padding:"2px 8px",borderRadius:6,fontSize:11,fontWeight:600},
+  empty:{textAlign:"center",color:"#ccc",padding:"40px 0",fontSize:14},
+  totalRow:{display:"flex",justifyContent:"space-between",padding:"5px 0",fontSize:14,color:"#37474f"},
+  cardGrid:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,padding:"6px 12px"},
+  statCard:{background:"#fff",borderRadius:14,padding:"12px 8px",textAlign:"center",boxShadow:"0 2px 8px rgba(0,0,0,.06)",cursor:"pointer"},
+  cardLabel:{fontSize:11,color:"#9e9e9e",marginTop:3},
+  dropdown:{border:"1.5px solid #e0e0e0",borderRadius:10,marginTop:4,maxHeight:180,overflowY:"auto",background:"#fff"},
+  dropdownItem:{padding:"9px 12px",borderBottom:"1px solid #f5f5f5",cursor:"pointer",fontSize:13,display:"flex",flexDirection:"column",gap:2},
+  tabBar:{display:"flex",gap:6,margin:"0 12px 8px"},
+  tab:{flex:1,padding:"8px 4px",borderRadius:10,border:"2px solid #1a237e",fontSize:12,fontWeight:700,cursor:"pointer",textAlign:"center"},
+  tabActive:{background:"#1a237e",color:"#fff"},
+  tabInactive:{background:"#fff",color:"#1a237e"},
+};
+
+// ── PRINT INVOICE ──
+const printInvoice=(inv,cust,settings,lk)=>{
+  const win=window.open("","_blank");
+  const rows=inv.items.map((it,i)=>`
+    <tr>
+      <td>${i+1}</td>
+      <td>${it.description}</td>
+      <td>${it.code}</td>
+      <td>${getLN(lk.colors,it.colorId)}</td>
+      <td>${getLN(lk.sizes,it.sizeId)}</td>
+      <td style="text-align:center">${it.qty}</td>
+      <td style="text-align:left">${fmtNum(it.price)}</td>
+      <td style="text-align:left;font-weight:bold">${fmtNum(it.qty*it.price)}</td>
+    </tr>`).join("");
+  win.document.write(`<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8">
+  <style>
+    body{font-family:Arial,sans-serif;direction:rtl;padding:20px;color:#222;font-size:13px}
+    .header{text-align:center;margin-bottom:16px}
+    .header h2{color:#1a237e;font-size:20px;margin:0}
+    .header p{color:#666;margin:4px 0;font-size:12px}
+    .info-box{display:flex;justify-content:space-between;background:#f5f7ff;border:1px solid #dde;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px}
+    .info-box div{line-height:1.8}
+    table{width:100%;border-collapse:collapse;margin:10px 0;font-size:12px}
+    thead tr{background:#1a237e;color:#fff}
+    th{padding:8px 6px;text-align:right;font-weight:600}
+    td{padding:7px 6px;border-bottom:1px solid #eee}
+    tbody tr:nth-child(even){background:#f9f9ff}
+    .totals{margin-top:10px;border-top:2px solid #1a237e;padding-top:10px}
+    .totals table{margin:0}
+    .totals td{border:none;padding:4px 6px;font-size:13px}
+    .grand{font-size:16px;font-weight:bold;color:#1a237e}
+    .remaining{color:${inv.remaining>0?"#c62828":"#2e7d32"};font-weight:bold}
+    .notes{margin-top:12px;padding:8px 12px;background:#fffde7;border-radius:6px;font-size:12px;color:#555}
+    .footer{margin-top:20px;text-align:center;color:#999;font-size:11px;border-top:1px solid #eee;padding-top:10px}
+    @media print{button{display:none}}
+  </style></head><body>
+  <div class="header">
+    <h2>🏪 ${settings.shopName}</h2>
+    ${settings.ownerPhone?`<p>📞 ${settings.ownerPhone}</p>`:""}
+    <p>فاتورة مبيعات</p>
+  </div>
+  <div class="info-box">
+    <div><b>رقم الفاتورة:</b> #${inv.serial}<br><b>التاريخ:</b> ${fmtDate(inv.date)}</div>
+    <div>${cust?`<b>العميل:</b> ${cust.name}<br><b>هاتف:</b> ${cust.phone||"—"}`:"<b>نقدي</b>"}</div>
+  </div>
+  <table>
+    <thead><tr><th>#</th><th>الصنف</th><th>الكود</th><th>اللون</th><th>المقاس</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <div class="totals">
+    <table>
+      <tr><td>الإجمالي:</td><td style="text-align:left">${fmtNum(inv.subtotal)} ج.م</td></tr>
+      ${inv.discount>0?`<tr><td>الخصم:</td><td style="text-align:left;color:#c62828">- ${fmtNum(inv.discount)} ج.م</td></tr>`:""}
+      <tr><td class="grand">الصافي:</td><td class="grand" style="text-align:left">${fmtNum(inv.total)} ج.م</td></tr>
+      <tr><td>المدفوع:</td><td style="text-align:left">${fmtNum(inv.paid)} ج.م</td></tr>
+      <tr><td class="remaining">المتبقي:</td><td class="remaining" style="text-align:left">${fmtNum(inv.remaining)} ج.م</td></tr>
+    </table>
+  </div>
+  ${inv.notes?`<div class="notes">📝 ملاحظات: ${inv.notes}</div>`:""}
+  <div class="footer">شكراً لتعاملكم معنا · ${settings.shopName}</div>
+  <script>setTimeout(()=>{window.print();},500);<\/script></body></html>`);
+  win.document.close();
+};
+
+// ── APP ──
+function App(){
+  const [data,setData]=useState(initData);
+  const [page,setPage]=useState("home");
+  const [toast,setToast]=useState(null);
+  useEffect(()=>{try{localStorage.setItem("clothingApp_v3",JSON.stringify(data))}catch{}},[data]);
+  const showToast=(msg,type="success")=>{setToast({msg,type});setTimeout(()=>setToast(null),3000)};
+  const update=(key,val)=>setData(d=>({...d,[key]:val}));
+  const nav=[
+    {id:"home",icon:"🏠",label:"الرئيسية"},{id:"products",icon:"👕",label:"الأصناف"},
+    {id:"customers",icon:"👥",label:"العملاء"},{id:"suppliers",icon:"🏭",label:"الموردون"},
+    {id:"sales",icon:"🧾",label:"المبيعات"},{id:"returns",icon:"↩️",label:"المرتجعات"},
+    {id:"purchases",icon:"📦",label:"المشتريات"},{id:"treasury",icon:"💰",label:"الخزينة"},
+    {id:"reports",icon:"📊",label:"التقارير"},{id:"settings",icon:"⚙️",label:"الإعدادات"},
+  ];
+  const pages={
+    home:<HomePage data={data} setPage={setPage}/>,
+    products:<ProductsPage data={data} update={update} showToast={showToast}/>,
+    customers:<CustomersPage data={data} update={update} showToast={showToast}/>,
+    suppliers:<SuppliersPage data={data} update={update} showToast={showToast}/>,
+    sales:<SalesPage data={data} update={update} showToast={showToast}/>,
+    returns:<ReturnsPage data={data} update={update} showToast={showToast}/>,
+    purchases:<PurchasesPage data={data} update={update} showToast={showToast}/>,
+    treasury:<TreasuryPage data={data} update={update} showToast={showToast}/>,
+    reports:<ReportsPage data={data}/>,
+    settings:<SettingsPage data={data} update={update} showToast={showToast}/>,
+  };
+  return(
+    <div style={S.app}>
+      <div style={S.header}>
+        <span style={S.headerTitle}>{data.settings.shopName}</span>
+        <span style={{fontSize:22}}>👗</span>
+      </div>
+      <div style={S.content}>{pages[page]}</div>
+      <div style={S.bottomNav}>
+        {nav.map(n=>(
+          <button key={n.id} onClick={()=>setPage(n.id)} style={{...S.navBtn,...(page===n.id?S.navBtnActive:{})}}>
+            <span style={{fontSize:16}}>{n.icon}</span>
+            <span style={S.navLabel}>{n.label}</span>
+          </button>
+        ))}
+      </div>
+      {toast&&<div style={{...S.toast,background:toast.type==="error"?"#e74c3c":"#27ae60"}}>{toast.msg}</div>}
+    </div>
+  );
+}
+
+// ── HOME ──
+function HomePage({data,setPage}){
+  const lk=data.lookups||DEFAULT_LOOKUPS;
+  const act=data.invoices.filter(i=>i.status!=="cancelled");
+  const tS=act.reduce((s,i)=>s+num(i.total),0);
+  const tR=data.returns.reduce((s,r)=>s+num(r.total),0);
+  const tP=data.purchases.reduce((s,p)=>s+num(p.total),0);
+  const tD=data.deprecations.reduce((s,d)=>s+num(d.costTotal),0);
+  const tIn=data.treasury.filter(t=>t.type==="in").reduce((s,t)=>s+num(t.amount),0);
+  const tOut=data.treasury.filter(t=>t.type==="out").reduce((s,t)=>s+num(t.amount),0);
+  const tSal=data.salaries.reduce((s,x)=>s+num(x.amount),0);
+  const treasury=tS+tIn-tR-tOut-tSal;
+  const profit=tS-tR-tP-tD;
+  const unpaidInvs=act.filter(i=>i.remaining>0);
+  const cards=[
+    {label:"المبيعات",val:tS,icon:"💰",color:"#27ae60",page:"sales",money:true},
+    {label:"الخزينة",val:treasury,icon:"🏦",color:"#1565c0",page:"treasury",money:true},
+    {label:"صافي الربح",val:profit,icon:"📈",color:profit>=0?"#27ae60":"#e74c3c",page:"reports",money:true},
+    {label:"مديونيات",val:unpaidInvs.reduce((s,i)=>s+i.remaining,0),icon:"⚠️",color:"#e67e22",page:"customers",money:true},
+    {label:"الأصناف",val:data.products.length,icon:"👕",color:"#16a085",page:"products"},
+    {label:"العملاء",val:data.customers.length,icon:"👥",color:"#8e44ad",page:"customers"},
+    {label:"الفواتير",val:data.invoices.length,icon:"🧾",color:"#d35400",page:"sales"},
+    {label:"الموردون",val:data.suppliers.length,icon:"🏭",color:"#2980b9",page:"suppliers"},
+  ];
+  return(
+    <div style={{padding:"8px 0 80px"}}>
+      <h2 style={S.pageTitle}>لوحة التحكم</h2>
+      <div style={S.cardGrid}>
+        {cards.map(c=>(
+          <div key={c.label} style={{...S.statCard,borderTop:`4px solid ${c.color}`}} onClick={()=>setPage(c.page)}>
+            <div style={{fontSize:24}}>{c.icon}</div>
+            <div style={{color:c.color,fontWeight:700,fontSize:14}}>{c.money?`${fmtNum(c.val)} ج.م`:c.val}</div>
+            <div style={S.cardLabel}>{c.label}</div>
+          </div>
+        ))}
+      </div>
+      {unpaidInvs.length>0&&(
+        <div style={{margin:"8px 12px 0"}}>
+          <h3 style={{...S.sectionTitle,color:"#e67e22"}}>⚠️ فواتير غير مسددة ({unpaidInvs.length})</h3>
+          {unpaidInvs.slice(0,3).map(inv=>{
+            const cust=data.customers.find(c=>c.id===inv.customerId);
+            return(
+              <div key={inv.id} style={S.listRow}>
+                <div style={{flex:1}}>
+                  <div style={S.rowTitle}>#{inv.serial} — {cust?.name||"نقدي"}</div>
+                  <div style={S.rowSub}>{fmtDate(inv.date)}</div>
+                </div>
+                <span style={{...S.chip,background:"#fce4ec",color:"#c62828"}}>{fmtNum(inv.remaining)} ج.م</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── PRODUCTS ──
+function ProductsPage({data,update,showToast}){
+  const empty={code:"",description:"",typeId:"",colorId:"",sizeId:"",salePrice:"",costPrice:"",stock:""};
+  const [form,setForm]=useState(empty);
+  const [editing,setEditing]=useState(null);
+  const [showForm,setShowForm]=useState(false);
+  const [search,setSearch]=useState("");
+  const [fType,setFType]=useState("");const [fColor,setFColor]=useState("");const [fSize,setFSize]=useState("");
+  const lk=data.lookups||DEFAULT_LOOKUPS;
+  const filtered=data.products.filter(p=>{
+    const mt=!search||p.code?.toLowerCase().includes(search.toLowerCase())||p.description?.includes(search);
+    return mt&&(!fType||p.typeId===fType)&&(!fColor||p.colorId===fColor)&&(!fSize||p.sizeId===fSize);
+  });
+  const save=()=>{
+    if(!form.code||!form.description)return showToast("الكود والوصف مطلوبان","error");
+    if(editing){update("products",data.products.map(p=>p.id===editing?{...form,id:editing}:p));showToast("تم تعديل الصنف ✅")}
+    else{
+      if(data.products.find(p=>p.code===form.code))return showToast("الكود موجود مسبقاً","error");
+      update("products",[...data.products,{...form,id:gid(),serial:data.products.length+1}]);showToast("تم إضافة الصنف ✅");
+    }
+    setForm(empty);setEditing(null);setShowForm(false);
+  };
+  return(
+    <div style={S.pageWrap}>
+      <div style={S.pageHeader}>
+        <h2 style={S.pageTitle}>الأصناف ({filtered.length})</h2>
+        <button style={S.addBtn} onClick={()=>{setForm(empty);setEditing(null);setShowForm(true)}}>+ إضافة</button>
+      </div>
+      <input style={S.search} placeholder="🔍 بحث..." value={search} onChange={e=>setSearch(e.target.value)}/>
+      <div style={{display:"flex",gap:6,padding:"0 12px 8px",overflowX:"auto"}}>
+        <select style={S.filterSelect} value={fType} onChange={e=>setFType(e.target.value)}>
+          <option value="">كل الأنواع</option>{(lk.types||[]).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+        <select style={S.filterSelect} value={fColor} onChange={e=>setFColor(e.target.value)}>
+          <option value="">كل الألوان</option>{(lk.colors||[]).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        <select style={S.filterSelect} value={fSize} onChange={e=>setFSize(e.target.value)}>
+          <option value="">كل المقاسات</option>{(lk.sizes||[]).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+      </div>
+      {showForm&&(
+        <div style={S.formCard}>
+          <h3 style={S.formTitle}>{editing?"تعديل صنف":"إضافة صنف جديد"}</h3>
+          <div style={S.field}><label style={S.label}>الكود *</label><input style={S.input} value={form.code||""} onChange={e=>setForm({...form,code:e.target.value})}/></div>
+          <div style={S.field}><label style={S.label}>الوصف *</label><input style={S.input} value={form.description||""} onChange={e=>setForm({...form,description:e.target.value})}/></div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+            <div style={S.field}><label style={S.label}>النوع</label>
+              <select style={S.input} value={form.typeId||""} onChange={e=>setForm({...form,typeId:e.target.value})}>
+                <option value="">-- اختر --</option>{(lk.types||[]).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+              </select></div>
+            <div style={S.field}><label style={S.label}>اللون</label>
+              <select style={S.input} value={form.colorId||""} onChange={e=>setForm({...form,colorId:e.target.value})}>
+                <option value="">-- اختر --</option>{(lk.colors||[]).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+              </select></div>
+            <div style={S.field}><label style={S.label}>المقاس</label>
+              <select style={S.input} value={form.sizeId||""} onChange={e=>setForm({...form,sizeId:e.target.value})}>
+                <option value="">-- اختر --</option>{(lk.sizes||[]).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+              </select></div>
+            <div style={S.field}><label style={S.label}>الكمية الأولية</label><input style={S.input} type="number" placeholder="0" value={form.stock||""} onChange={e=>setForm({...form,stock:e.target.value})}/></div>
+            <div style={S.field}><label style={S.label}>سعر التكلفة</label><input style={S.input} type="number" placeholder="0.00" value={form.costPrice||""} onChange={e=>setForm({...form,costPrice:e.target.value})}/></div>
+            <div style={S.field}><label style={S.label}>سعر البيع</label><input style={S.input} type="number" placeholder="0.00" value={form.salePrice||""} onChange={e=>setForm({...form,salePrice:e.target.value})}/></div>
+          </div>
+          <div style={S.formBtns}>
+            <button style={S.saveBtn} onClick={save}>💾 حفظ</button>
+            <button style={S.cancelBtn} onClick={()=>{setShowForm(false);setEditing(null);setForm(empty)}}>إلغاء</button>
+          </div>
+        </div>
+      )}
+      {filtered.length===0&&<div style={S.empty}>لا توجد أصناف</div>}
+      {filtered.map(p=>(
+        <div key={p.id} style={S.listRow}>
+          <div style={{flex:1}}>
+            <div style={S.rowTitle}><span style={S.badge}>{p.code}</span> {p.description}</div>
+            <div style={S.rowSub}>{getLN(lk.types,p.typeId)} · {getLN(lk.colors,p.colorId)} · مقاس {getLN(lk.sizes,p.sizeId)}</div>
+            <div style={{display:"flex",gap:6,marginTop:4,flexWrap:"wrap"}}>
+              <span style={{...S.chip,background:"#e8f5e9",color:"#2e7d32"}}>بيع: {fmtNum(p.salePrice)}</span>
+              <span style={{...S.chip,background:"#fff3e0",color:"#e65100"}}>تكلفة: {fmtNum(p.costPrice)}</span>
+              <span style={{...S.chip,background:"#e3f2fd",color:"#1565c0"}}>مخزون: {p.stock||0}</span>
+            </div>
+          </div>
+          <div style={S.rowActions}>
+            <button style={S.editBtn} onClick={()=>{setForm(p);setEditing(p.id);setShowForm(true)}}>✏️</button>
+            <button style={S.delBtn} onClick={()=>{if(!window.confirm("حذف؟"))return;update("products",data.products.filter(x=>x.id!==p.id));showToast("تم الحذف")}}>🗑️</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── CUSTOMERS ──
+function CustomersPage({data,update,showToast}){
+  const empty={name:"",phone:"",address:"",balance:"0"};
+  const [form,setForm]=useState(empty);
+  const [editing,setEditing]=useState(null);
+  const [showForm,setShowForm]=useState(false);
+  const [search,setSearch]=useState("");
+  const [selected,setSelected]=useState(null);
+
+  const getCustData=(cid)=>{
+    const invs=data.invoices.filter(i=>i.customerId===cid&&i.status!=="cancelled");
+    const rets=data.returns.filter(r=>r.customerId===cid);
+    const pays=data.payments.filter(p=>p.customerId===cid);
+    const totalSales=invs.reduce((s,i)=>s+num(i.total),0);
+    const totalReturns=rets.reduce((s,r)=>s+num(r.total),0);
+    const totalPaid=invs.reduce((s,i)=>s+num(i.paid),0)+pays.reduce((s,p)=>s+num(p.amount),0);
+    const cust=data.customers.find(c=>c.id===cid);
+    const initBal=num(cust?.balance||0);
+    const balance=initBal+totalSales-totalReturns-totalPaid;
+    return{invs,rets,pays,totalSales,totalReturns,totalPaid,balance};
+  };
+
+  const filtered=data.customers.filter(c=>c.name?.includes(search)||c.phone?.includes(search));
+
+  const save=()=>{
+    if(!form.name)return showToast("اسم العميل مطلوب","error");
+    if(editing){update("customers",data.customers.map(c=>c.id===editing?{...form,id:editing}:c));showToast("تم التعديل ✅")}
+    else{update("customers",[...data.customers,{...form,id:gid(),serial:data.customers.length+1}]);showToast("تم الإضافة ✅")}
+    setForm(empty);setEditing(null);setShowForm(false);
+  };
+
+  // Customer detail view
+  if(selected){
+    const cust=data.customers.find(c=>c.id===selected);
+    const cd=getCustData(selected);
+    const [payAmt,setPayAmt]=useState("");
+    const [payNote,setPayNote]=useState("");
+    const [payDate,setPayDate]=useState(today());
+    const addPayment=()=>{
+      if(!payAmt||num(payAmt)<=0)return showToast("أدخل مبلغ صحيح","error");
+      update("payments",[...data.payments,{id:gid(),customerId:selected,amount:num(payAmt),date:payDate,note:payNote}]);
+      showToast("تم تسجيل الدفعة ✅");
+      setPayAmt("");setPayNote("");
+    };
+    return(
+      <div style={S.pageWrap}>
+        <div style={S.pageHeader}>
+          <h2 style={S.pageTitle}>👤 {cust?.name}</h2>
+          <button style={S.cancelBtn} onClick={()=>setSelected(null)}>← رجوع</button>
+        </div>
+        <div style={S.formCard}>
+          <div style={S.totalRow}><span>📞 الهاتف:</span><span>{cust?.phone||"—"}</span></div>
+          <div style={S.totalRow}><span>📍 العنوان:</span><span>{cust?.address||"—"}</span></div>
+          <hr style={{border:"none",borderTop:"1px solid #eee",margin:"8px 0"}}/>
+          <div style={S.totalRow}><span>إجمالي المبيعات:</span><span style={{color:"#27ae60"}}>{fmtNum(cd.totalSales)} ج.م</span></div>
+          <div style={S.totalRow}><span>المرتجعات:</span><span style={{color:"#e67e22"}}>- {fmtNum(cd.totalReturns)} ج.م</span></div>
+          <div style={S.totalRow}><span>المدفوع:</span><span style={{color:"#1565c0"}}>- {fmtNum(cd.totalPaid)} ج.م</span></div>
+          <div style={{...S.totalRow,fontWeight:700,fontSize:16,color:cd.balance>0?"#c62828":"#2e7d32"}}>
+            <span>الرصيد المدين:</span><span>{fmtNum(cd.balance)} ج.م</span>
+          </div>
+        </div>
+        {cd.balance>0&&(
+          <div style={S.formCard}>
+            <h3 style={S.formTitle}>💳 تسجيل دفعة</h3>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+              <div style={S.field}><label style={S.label}>المبلغ</label><input style={S.input} type="number" placeholder="0.00" value={payAmt} onChange={e=>setPayAmt(e.target.value)}/></div>
+              <div style={S.field}><label style={S.label}>التاريخ</label><input style={S.input} type="date" value={payDate} onChange={e=>setPayDate(e.target.value)}/></div>
+            </div>
+            <div style={S.field}><label style={S.label}>ملاحظة</label><input style={S.input} placeholder="اختياري..." value={payNote} onChange={e=>setPayNote(e.target.value)}/></div>
+            <button style={{...S.saveBtn,width:"100%"}} onClick={addPayment}>✅ تسجيل الدفعة</button>
+          </div>
+        )}
+        {cd.invs.length>0&&(
+          <div style={{margin:"0 12px"}}>
+            <h3 style={S.sectionTitle}>الفواتير</h3>
+            {[...cd.invs].reverse().map(inv=>(
+              <div key={inv.id} style={S.listRow}>
+                <div style={{flex:1}}>
+                  <div style={S.rowTitle}>فاتورة #{inv.serial} · {fmtDate(inv.date)}</div>
+                  <div style={{display:"flex",gap:6,marginTop:4}}>
+                    <span style={{...S.chip,background:"#e8f5e9",color:"#2e7d32"}}>{fmtNum(inv.total)} ج.م</span>
+                    {inv.remaining>0&&<span style={{...S.chip,background:"#fce4ec",color:"#c62828"}}>متبقي: {fmtNum(inv.remaining)} ج.م</span>}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {cd.pays.length>0&&(
+          <div style={{margin:"8px 12px 0"}}>
+            <h3 style={S.sectionTitle}>الدفعات المسجلة</h3>
+            {[...cd.pays].reverse().map(p=>(
+              <div key={p.id} style={S.listRow}>
+                <div style={{flex:1}}>
+                  <div style={S.rowTitle}>{fmtDate(p.date)}{p.note&&` · ${p.note}`}</div>
+                </div>
+                <span style={{...S.chip,background:"#e8f5e9",color:"#2e7d32"}}>{fmtNum(p.amount)} ج.م</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return(
+    <div style={S.pageWrap}>
+      <div style={S.pageHeader}>
+        <h2 style={S.pageTitle}>العملاء ({filtered.length})</h2>
+        <button style={S.addBtn} onClick={()=>{setForm(empty);setEditing(null);setShowForm(true)}}>+ إضافة</button>
+      </div>
+      <input style={S.search} placeholder="🔍 بحث بالاسم أو الهاتف..." value={search} onChange={e=>setSearch(e.target.value)}/>
+      {showForm&&(
+        <div style={S.formCard}>
+          <h3 style={S.formTitle}>{editing?"تعديل عميل":"إضافة عميل جديد"}</h3>
+          {[{k:"name",l:"اسم العميل *",p:"الاسم الكامل"},{k:"phone",l:"رقم الهاتف",p:"01xxxxxxxxx",t:"tel"},{k:"address",l:"العنوان",p:"المدينة / الشارع"},{k:"balance",l:"رصيد مدين أولي",p:"0.00",t:"number"}].map(f=>(
+            <div key={f.k} style={S.field}><label style={S.label}>{f.l}</label><input style={S.input} type={f.t||"text"} placeholder={f.p} value={form[f.k]||""} onChange={e=>setForm({...form,[f.k]:e.target.value})}/></div>
+          ))}
+          <div style={S.formBtns}>
+            <button style={S.saveBtn} onClick={save}>💾 حفظ</button>
+            <button style={S.cancelBtn} onClick={()=>{setShowForm(false);setEditing(null);setForm(empty)}}>إلغاء</button>
+          </div>
+        </div>
+      )}
+      {filtered.length===0&&<div style={S.empty}>لا يوجد عملاء</div>}
+      {filtered.map(c=>{
+        const cd=getCustData(c.id);
+        return(
+          <div key={c.id} style={{...S.listRow,cursor:"pointer"}} onClick={()=>setSelected(c.id)}>
+            <div style={{flex:1}}>
+              <div style={S.rowTitle}>👤 {c.name}</div>
+              <div style={S.rowSub}>{c.phone&&`📞 ${c.phone}`}{c.address&&` · 📍 ${c.address}`}</div>
+              <div style={{display:"flex",gap:6,marginTop:4}}>
+                <span style={{...S.chip,background:cd.balance>0?"#fce4ec":"#e8f5e9",color:cd.balance>0?"#c62828":"#2e7d32"}}>
+                  {cd.balance>0?"مدين":"دائن"}: {fmtNum(Math.abs(cd.balance))} ج.م
+                </span>
+                {cd.invs.filter(i=>i.remaining>0).length>0&&
+                  <span style={{...S.chip,background:"#fff3e0",color:"#e65100"}}>
+                    {cd.invs.filter(i=>i.remaining>0).length} فاتورة معلقة
+                  </span>
+                }
+              </div>
+            </div>
+            <div style={S.rowActions}>
+              <button style={S.editBtn} onClick={e=>{e.stopPropagation();setForm(c);setEditing(c.id);setShowForm(true)}}>✏️</button>
+              <button style={S.delBtn} onClick={e=>{e.stopPropagation();if(!window.confirm("حذف؟"))return;update("customers",data.customers.filter(x=>x.id!==c.id));showToast("تم الحذف")}}>🗑️</button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ── SUPPLIERS ──
+function SuppliersPage({data,update,showToast}){
+  const empty={name:"",phone:"",address:"",balance:"0"};
+  const [form,setForm]=useState(empty);
+  const [editing,setEditing]=useState(null);
+  const [showForm,setShowForm]=useState(false);
+  const [search,setSearch]=useState("");
+  const filtered=data.suppliers.filter(s=>s.name?.includes(search)||s.phone?.includes(search));
+  const getBalance=(sid)=>{
+    const purs=data.purchases.filter(p=>p.supplierId===sid).reduce((s,p)=>s+num(p.total),0);
+    const paid=data.purchases.filter(p=>p.supplierId===sid).reduce((s,p)=>s+num(p.paid),0);
+    const sup=data.suppliers.find(s=>s.id===sid);
+    return num(sup?.balance||0)+purs-paid;
+  };
+  const save=()=>{
+    if(!form.name)return showToast("اسم المورد مطلوب","error");
+    if(editing){update("suppliers",data.suppliers.map(s=>s.id===editing?{...form,id:editing}:s));showToast("تم التعديل ✅")}
+    else{update("suppliers",[...data.suppliers,{...form,id:gid()}]);showToast("تم الإضافة ✅")}
+    setForm(empty);setEditing(null);setShowForm(false);
+  };
+  return(
+    <div style={S.pageWrap}>
+      <div style={S.pageHeader}>
+        <h2 style={S.pageTitle}>الموردون ({filtered.length})</h2>
+        <button style={S.addBtn} onClick={()=>{setForm(empty);setEditing(null);setShowForm(true)}}>+ إضافة</button>
+      </div>
+      <input style={S.search} placeholder="🔍 بحث..." value={search} onChange={e=>setSearch(e.target.value)}/>
+      {showForm&&(
+        <div style={S.formCard}>
+          <h3 style={S.formTitle}>{editing?"تعديل مورد":"إضافة مورد جديد"}</h3>
+          {[{k:"name",l:"اسم المورد *",p:"الاسم الكامل"},{k:"phone",l:"رقم الهاتف",p:"01xxxxxxxxx",t:"tel"},{k:"address",l:"العنوان",p:"المدينة"},{k:"balance",l:"رصيد مدين أولي",p:"0.00",t:"number"}].map(f=>(
+            <div key={f.k} style={S.field}><label style={S.label}>{f.l}</label><input style={S.input} type={f.t||"text"} placeholder={f.p} value={form[f.k]||""} onChange={e=>setForm({...form,[f.k]:e.target.value})}/></div>
+          ))}
+          <div style={S.formBtns}>
+            <button style={S.saveBtn} onClick={save}>💾 حفظ</button>
+            <button style={S.cancelBtn} onClick={()=>{setShowForm(false);setEditing(null);setForm(empty)}}>إلغاء</button>
+          </div>
+        </div>
+      )}
+      {filtered.length===0&&<div style={S.empty}>لا يوجد موردون</div>}
+      {filtered.map(s=>{
+        const bal=getBalance(s.id);
+        const purs=data.purchases.filter(p=>p.supplierId===s.id);
+        return(
+          <div key={s.id} style={S.listRow}>
+            <div style={{flex:1}}>
+              <div style={S.rowTitle}>🏭 {s.name}</div>
+              <div style={S.rowSub}>{s.phone&&`📞 ${s.phone}`}{s.address&&` · ${s.address}`}</div>
+              <div style={{display:"flex",gap:6,marginTop:4}}>
+                <span style={{...S.chip,background:bal>0?"#fce4ec":"#e8f5e9",color:bal>0?"#c62828":"#2e7d32"}}>{bal>0?"مستحق":"دائن"}: {fmtNum(Math.abs(bal))} ج.م</span>
+                <span style={{...S.chip,background:"#e3f2fd",color:"#1565c0"}}>{purs.length} فاتورة</span>
+              </div>
+            </div>
+            <div style={S.rowActions}>
+              <button style={S.editBtn} onClick={()=>{setForm(s);setEditing(s.id);setShowForm(true)}}>✏️</button>
+              <button style={S.delBtn} onClick={()=>{if(!window.confirm("حذف؟"))return;update("suppliers",data.suppliers.filter(x=>x.id!==s.id));showToast("تم الحذف")}}>🗑️</button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ── SALES ──
+function SalesPage({data,update,showToast}){
+  const [view,setView]=useState("list");
+  const [current,setCurrent]=useState(null);
+  const [items,setItems]=useState([]);
+  const [custId,setCustId]=useState("");
+  const [invDate,setInvDate]=useState(today());
+  const [notes,setNotes]=useState("");
+  const [search,setSearch]=useState("");
+  const [prodSearch,setProdSearch]=useState("");
+  const [discount,setDiscount]=useState("0");
+  const [paid,setPaid]=useState("0");
+  const lk=data.lookups||DEFAULT_LOOKUPS;
+
+  const pFiltered=prodSearch.length>0?data.products.filter(p=>p.code?.toLowerCase().includes(prodSearch.toLowerCase())||p.description?.includes(prodSearch)):[];
+  const addItem=(prod)=>{
+    const ex=items.find(i=>i.productId===prod.id);
+    if(ex)setItems(items.map(i=>i.productId===prod.id?{...i,qty:i.qty+1}:i));
+    else setItems([...items,{productId:prod.id,code:prod.code,description:prod.description,typeId:prod.typeId,colorId:prod.colorId,sizeId:prod.sizeId,qty:1,price:num(prod.salePrice),costPrice:num(prod.costPrice)}]);
+    setProdSearch("");
+  };
+  const sub=items.reduce((s,i)=>s+i.qty*i.price,0);
+  const disc=num(discount);const total=sub-disc;const remaining=total-num(paid);
+
+  const saveInv=()=>{
+    if(items.length===0)return showToast("أضف صنفاً على الأقل","error");
+    const serial=(data.invoices.length+1).toString().padStart(4,"0");
+    const inv={id:gid(),serial,date:invDate,customerId:custId,items,subtotal:sub,discount:disc,total,paid:num(paid),remaining,notes,status:"active"};
+    update("invoices",[...data.invoices,inv]);
+    update("products",data.products.map(p=>{const it=items.find(i=>i.productId===p.id);return it?{...p,stock:(num(p.stock))-it.qty}:p}));
+    if(num(paid)>0)update("treasury",[...data.treasury,{id:gid(),type:"in",amount:num(paid),date:invDate,note:`دفعة فاتورة #${serial}`,category:"مبيعات"}]);
+    showToast("تم حفظ الفاتورة ✅");
+    setItems([]);setCustId("");setNotes("");setDiscount("0");setPaid("0");setInvDate(today());setView("list");
+  };
+
+  if(view==="detail"&&current){
+    const inv=data.invoices.find(i=>i.id===current);
+    const cust=data.customers.find(c=>c.id===inv?.customerId);
+    const [payAmt,setPayAmt]=useState("");
+    const [payDate,setPayDate]=useState(today());
+    const addPayment=()=>{
+      const a=num(payAmt);
+      if(!a||a<=0)return showToast("أدخل مبلغ صحيح","error");
+      if(a>inv.remaining)return showToast("المبلغ أكبر من المتبقي","error");
+      const newRemaining=inv.remaining-a;
+      update("invoices",data.invoices.map(i=>i.id===current?{...i,paid:i.paid+a,remaining:newRemaining}:i));
+      update("payments",[...data.payments,{id:gid(),customerId:inv.customerId,invoiceId:current,amount:a,date:payDate,note:`دفعة فاتورة #${inv.serial}`}]);
+      update("treasury",[...data.treasury,{id:gid(),type:"in",amount:a,date:payDate,note:`دفعة فاتورة #${inv.serial}`,category:"مبيعات"}]);
+      showToast("تم تسجيل الدفعة ✅");setPayAmt("");
+    };
+    return(
+      <div style={S.pageWrap}>
+        <div style={S.pageHeader}><h2 style={S.pageTitle}>فاتورة #{inv.serial}</h2><button style={S.cancelBtn} onClick={()=>{setView("list");setCurrent(null)}}>← رجوع</button></div>
+        <div style={S.formCard}>
+          <div style={S.totalRow}><span>التاريخ:</span><span>{fmtDate(inv.date)}</span></div>
+          {cust&&<><div style={S.totalRow}><span>العميل:</span><span>{cust.name}</span></div><div style={S.totalRow}><span>الهاتف:</span><span>{cust.phone||"—"}</span></div></>}
+          <hr style={{border:"none",borderTop:"1px solid #eee",margin:"8px 0"}}/>
+          {inv.items?.map((item,i)=>(
+            <div key={i} style={{padding:"6px 0",borderBottom:"1px solid #f5f5f5"}}>
+              <div style={{display:"flex",justifyContent:"space-between"}}><span style={{fontWeight:600,fontSize:13}}>{item.description}</span><span style={{fontWeight:700,color:"#27ae60"}}>{fmtNum(item.qty*item.price)} ج.م</span></div>
+              <div style={{fontSize:11,color:"#999"}}>{getLN(lk.colors,item.colorId)} / {getLN(lk.sizes,item.sizeId)} · {item.qty} × {fmtNum(item.price)}</div>
+            </div>
+          ))}
+          <hr style={{border:"none",borderTop:"2px solid #eee",margin:"8px 0"}}/>
+          <div style={S.totalRow}><span>الإجمالي:</span><span>{fmtNum(inv.subtotal)} ج.م</span></div>
+          {inv.discount>0&&<div style={S.totalRow}><span>الخصم:</span><span style={{color:"#c62828"}}>- {fmtNum(inv.discount)} ج.م</span></div>}
+          <div style={{...S.totalRow,fontWeight:700,color:"#1a237e"}}><span>الصافي:</span><span>{fmtNum(inv.total)} ج.م</span></div>
+          <div style={S.totalRow}><span>المدفوع:</span><span>{fmtNum(inv.paid)} ج.م</span></div>
+          <div style={{...S.totalRow,color:inv.remaining>0?"#c62828":"#2e7d32",fontWeight:700}}><span>المتبقي:</span><span>{fmtNum(inv.remaining)} ج.م</span></div>
+          {inv.notes&&<div style={{marginTop:8,color:"#666",fontSize:13}}>📝 {inv.notes}</div>}
+        </div>
+        {inv.remaining>0&&inv.status!=="cancelled"&&(
+          <div style={S.formCard}>
+            <h3 style={S.formTitle}>💳 تسجيل دفعة جزئية أو كلية</h3>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+              <div style={S.field}><label style={S.label}>المبلغ (المتبقي: {fmtNum(inv.remaining)})</label><input style={S.input} type="number" placeholder="0.00" value={payAmt} onChange={e=>setPayAmt(e.target.value)}/></div>
+              <div style={S.field}><label style={S.label}>التاريخ</label><input style={S.input} type="date" value={payDate} onChange={e=>setPayDate(e.target.value)}/></div>
+            </div>
+            <div style={{display:"flex",gap:8}}>
+              <button style={{...S.saveBtn,flex:1}} onClick={addPayment}>✅ تسجيل</button>
+              <button style={{...S.greenBtn,flex:1,padding:"10px 0",borderRadius:10,fontWeight:700,fontSize:13}} onClick={()=>setPayAmt(inv.remaining.toString())}>كامل المبلغ</button>
+            </div>
+          </div>
+        )}
+        <div style={{display:"flex",gap:8,margin:"8px 12px"}}>
+          <button style={{...S.saveBtn,flex:1}} onClick={()=>printInvoice(inv,cust,data.settings,lk)}>🖨️ طباعة / PDF</button>
+          {inv.status!=="cancelled"&&<button style={{...S.delBtn,flex:1,padding:12,borderRadius:10,fontSize:14}} onClick={()=>{update("invoices",data.invoices.map(i=>i.id===current?{...i,status:"cancelled"}:i));showToast("تم الإلغاء");setView("list");setCurrent(null)}}>❌ إلغاء</button>}
+        </div>
+      </div>
+    );
+  }
+
+  if(view==="new")return(
+    <div style={S.pageWrap}>
+      <div style={S.pageHeader}><h2 style={S.pageTitle}>فاتورة جديدة</h2><button style={S.cancelBtn} onClick={()=>{setView("list");setItems([])}}>← رجوع</button></div>
+      <div style={S.formCard}>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+          <div style={S.field}><label style={S.label}>العميل</label>
+            <select style={S.input} value={custId} onChange={e=>setCustId(e.target.value)}>
+              <option value="">نقدي</option>{data.customers.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+            </select></div>
+          <div style={S.field}><label style={S.label}>التاريخ</label><input style={S.input} type="date" value={invDate} onChange={e=>setInvDate(e.target.value)}/></div>
+        </div>
+        <label style={S.label}>🔍 بحث عن صنف</label>
+        <input style={S.input} placeholder="الكود أو الوصف..." value={prodSearch} onChange={e=>setProdSearch(e.target.value)}/>
+        {pFiltered.length>0&&<div style={S.dropdown}>{pFiltered.map(p=>(
+          <div key={p.id} style={S.dropdownItem} onClick={()=>addItem(p)}>
+            <span><b>{p.code}</b> — {p.description}</span>
+            <span style={{fontSize:11,color:"#666"}}>{getLN(lk.colors,p.colorId)} / {getLN(lk.sizes,p.sizeId)} · {fmtNum(p.salePrice)} ج.م · مخزون: {p.stock||0}</span>
+          </div>
+        ))}</div>}
+      </div>
+      {items.length>0&&(
+        <div style={{...S.formCard,marginTop:8}}>
+          <h3 style={S.formTitle}>الأصناف ({items.length})</h3>
+          {items.map((item,idx)=>(
+            <div key={idx} style={{borderBottom:"1px solid #f0f0f0",paddingBottom:10,marginBottom:10}}>
+              <div style={{display:"flex",justifyContent:"space-between"}}>
+                <div><div style={{fontWeight:600,fontSize:13}}>{item.description}</div><div style={{fontSize:11,color:"#999"}}>{getLN(lk.colors,item.colorId)} / {getLN(lk.sizes,item.sizeId)}</div></div>
+                <button style={S.delBtn} onClick={()=>setItems(items.filter((_,i)=>i!==idx))}>🗑️</button>
+              </div>
+              <div style={{display:"flex",gap:8,marginTop:6,alignItems:"center"}}>
+                <div style={S.field}><label style={{...S.label,fontSize:11}}>الكمية</label><input style={{...S.input,width:64,padding:"5px 8px"}} type="number" min="1" value={item.qty} onChange={e=>setItems(items.map((it,i)=>i===idx?{...it,qty:num(e.target.value)}:it))}/></div>
+                <div style={S.field}><label style={{...S.label,fontSize:11}}>السعر</label><input style={{...S.input,width:84,padding:"5px 8px"}} type="number" value={item.price} onChange={e=>setItems(items.map((it,i)=>i===idx?{...it,price:num(e.target.value)}:it))}/></div>
+                <div style={{fontWeight:700,color:"#27ae60",paddingTop:14,fontSize:13}}>{fmtNum(item.qty*item.price)}</div>
+              </div>
+            </div>
+          ))}
+          <div style={{background:"#f9fafb",borderRadius:10,padding:10}}>
+            <div style={S.totalRow}><span>الإجمالي:</span><span>{fmtNum(sub)} ج.م</span></div>
+            <div style={S.field}><label style={S.label}>خصم</label><input style={S.input} type="number" value={discount} onChange={e=>setDiscount(e.target.value)}/></div>
+            <div style={{...S.totalRow,fontWeight:700,color:"#1a237e"}}><span>الصافي:</span><span>{fmtNum(total)} ج.م</span></div>
+            <div style={S.field}><label style={S.label}>المبلغ المدفوع الآن</label><input style={S.input} type="number" value={paid} onChange={e=>setPaid(e.target.value)}/></div>
+            <div style={{...S.totalRow,color:remaining>0?"#c62828":"#2e7d32",fontWeight:700}}><span>المتبقي:</span><span>{fmtNum(remaining)} ج.م</span></div>
+          </div>
+          <div style={S.field}><label style={S.label}>ملاحظات</label><input style={S.input} placeholder="ملاحظات..." value={notes} onChange={e=>setNotes(e.target.value)}/></div>
+          <button style={{...S.saveBtn,width:"100%",marginTop:8}} onClick={saveInv}>✅ حفظ الفاتورة</button>
+        </div>
+      )}
+    </div>
+  );
+
+  const fInv=[...data.invoices].reverse().filter(inv=>{const c=data.customers.find(x=>x.id===inv.customerId);return inv.serial?.toString().includes(search)||c?.name?.includes(search)});
+  return(
+    <div style={S.pageWrap}>
+      <div style={S.pageHeader}><h2 style={S.pageTitle}>المبيعات</h2><button style={S.addBtn} onClick={()=>setView("new")}>+ فاتورة</button></div>
+      <input style={S.search} placeholder="🔍 بحث..." value={search} onChange={e=>setSearch(e.target.value)}/>
+      {fInv.length===0&&<div style={S.empty}>لا توجد فواتير</div>}
+      {fInv.map(inv=>{
+        const cust=data.customers.find(c=>c.id===inv.customerId);
+        return(
+          <div key={inv.id} style={{...S.listRow,cursor:"pointer",opacity:inv.status==="cancelled"?0.5:1}} onClick={()=>{setCurrent(inv.id);setView("detail")}}>
+            <div style={{flex:1}}>
+              <div style={S.rowTitle}>فاتورة #{inv.serial}{inv.status==="cancelled"&&<span style={{...S.chip,background:"#fce4ec",color:"#c62828",marginRight:8}}>ملغاة</span>}</div>
+              <div style={S.rowSub}>{cust?.name||"نقدي"} · {fmtDate(inv.date)} · {inv.items?.length} صنف</div>
+              <div style={{display:"flex",gap:6,marginTop:4}}>
+                <span style={{...S.chip,background:"#e8f5e9",color:"#2e7d32"}}>{fmtNum(inv.total)} ج.م</span>
+                {inv.remaining>0&&<span style={{...S.chip,background:"#fce4ec",color:"#c62828"}}>متبقي: {fmtNum(inv.remaining)} ج.م</span>}
+              </div>
+            </div>
+            <span style={{color:"#bbb",fontSize:22}}>›</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ── RETURNS ──
+function ReturnsPage({data,update,showToast}){
+  const [showForm,setShowForm]=useState(false);
+  const [invId,setInvId]=useState("");const [custId,setCustId]=useState("");
+  const [retDate,setRetDate]=useState(today());const [items,setItems]=useState([]);const [notes,setNotes]=useState("");
+  const lk=data.lookups||DEFAULT_LOOKUPS;
+  const inv=data.invoices.find(i=>i.id===invId);
+  const total=items.reduce((s,i)=>s+i.retQty*i.price,0);
+  const save=()=>{
+    if(items.length===0)return showToast("أضف صنفاً","error");
+    const serial=(data.returns.length+1).toString().padStart(4,"0");
+    update("returns",[...data.returns,{id:gid(),serial,date:retDate,invoiceId:invId,customerId:custId,items,total,notes}]);
+    update("products",data.products.map(p=>{const it=items.find(i=>i.productId===p.id);return it?{...p,stock:(num(p.stock))+it.retQty}:p}));
+    showToast("تم حفظ المرتجع ✅");
+    setShowForm(false);setInvId("");setCustId("");setItems([]);setNotes("");
+  };
+  const printRet=(ret)=>{
+    const cust=data.customers.find(c=>c.id===ret.customerId);
+    const win=window.open("","_blank");
+    win.document.write(`<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><style>body{font-family:Arial;direction:rtl;padding:20px;font-size:13px}table{width:100%;border-collapse:collapse;margin:10px 0}th{background:#c62828;color:#fff;padding:8px;text-align:right}td{padding:7px;border-bottom:1px solid #eee}@media print{button{display:none}}</style></head><body>
+    <h2 style="text-align:center;color:#c62828">مرتجع مبيعات #${ret.serial}</h2>
+    <p><b>التاريخ:</b> ${fmtDate(ret.date)} ${cust?`| <b>العميل:</b> ${cust.name}`:""}</p>
+    <table><thead><tr><th>#</th><th>الصنف</th><th>اللون</th><th>المقاس</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>
+    ${ret.items.map((i,idx)=>`<tr><td>${idx+1}</td><td>${i.description}</td><td>${getLN(lk.colors,i.colorId)}</td><td>${getLN(lk.sizes,i.sizeId)}</td><td>${i.retQty}</td><td>${fmtNum(i.price)}</td><td>${fmtNum(i.retQty*i.price)}</td></tr>`).join("")}
+    </tbody></table>
+    <p style="font-weight:bold;color:#c62828;font-size:15px">إجمالي المرتجع: ${fmtNum(ret.total)} ج.م</p>
+    <script>setTimeout(()=>window.print(),500);<\/script></body></html>`);
+    win.document.close();
+  };
+  return(
+    <div style={S.pageWrap}>
+      <div style={S.pageHeader}><h2 style={S.pageTitle}>المرتجعات</h2><button style={S.addBtn} onClick={()=>setShowForm(true)}>+ مرتجع</button></div>
+      {showForm&&(
+        <div style={S.formCard}>
+          <h3 style={S.formTitle}>مرتجع جديد</h3>
+          <div style={S.field}><label style={S.label}>العميل</label><select style={S.input} value={custId} onChange={e=>setCustId(e.target.value)}><option value="">-- اختر --</option>{data.customers.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+          <div style={S.field}><label style={S.label}>الفاتورة الأصلية</label><select style={S.input} value={invId} onChange={e=>{setInvId(e.target.value);setItems([])}}><option value="">-- اختر فاتورة --</option>{data.invoices.filter(i=>i.status!=="cancelled").map(i=>{const c=data.customers.find(x=>x.id===i.customerId);return<option key={i.id} value={i.id}>#{i.serial} — {c?.name||"نقدي"} ({fmtDate(i.date)})</option>})}</select></div>
+          <div style={S.field}><label style={S.label}>التاريخ</label><input style={S.input} type="date" value={retDate} onChange={e=>setRetDate(e.target.value)}/></div>
+          {inv?.items?.map((item,i)=>(
+            <div key={i} style={{...S.listRow,padding:"6px 0"}}>
+              <div style={{flex:1,fontSize:13}}><b>{item.code}</b> — {item.description} ({getLN(lk.colors,item.colorId)}/{getLN(lk.sizes,item.sizeId)})</div>
+              <button style={S.addBtn} onClick={()=>{if(!items.find(x=>x.productId===item.productId))setItems([...items,{...item,retQty:1}])}}>+ إضافة</button>
+            </div>
+          ))}
+          {items.map((item,idx)=>(
+            <div key={idx} style={S.listRow}>
+              <div style={{flex:1}}><div style={{fontSize:13}}>{item.description}</div>
+                <div style={{display:"flex",gap:8,marginTop:4}}>
+                  <input style={{...S.input,width:70,padding:"4px 8px"}} type="number" min="1" value={item.retQty} onChange={e=>setItems(items.map((it,i)=>i===idx?{...it,retQty:num(e.target.value)}:it))}/>
+                  <span style={{alignSelf:"center",color:"#c62828"}}>{fmtNum(item.retQty*item.price)} ج.م</span>
+                </div>
+              </div>
+              <button style={S.delBtn} onClick={()=>setItems(items.filter((_,i)=>i!==idx))}>🗑️</button>
+            </div>
+          ))}
+          {items.length>0&&<div style={{...S.totalRow,fontWeight:700,color:"#c62828"}}><span>الإجمالي:</span><span>{fmtNum(total)} ج.م</span></div>}
+          <div style={S.field}><label style={S.label}>سبب الإرجاع</label><input style={S.input} placeholder="سبب..." value={notes} onChange={e=>setNotes(e.target.value)}/></div>
+          <div style={S.formBtns}><button style={S.saveBtn} onClick={save}>💾 حفظ</button><button style={S.cancelBtn} onClick={()=>{setShowForm(false);setItems([]);setInvId("")}}>إلغاء</button></div>
+        </div>
+      )}
+      {data.returns.length===0&&<div style={S.empty}>لا توجد مرتجعات</div>}
+      {[...data.returns].reverse().map(ret=>{
+        const cust=data.customers.find(c=>c.id===ret.customerId);
+        return(<div key={ret.id} style={S.listRow}><div style={{flex:1}}><div style={S.rowTitle}>مرتجع #{ret.serial}</div><div style={S.rowSub}>{cust?.name||"—"} · {fmtDate(ret.date)}</div><span style={{...S.chip,background:"#fce4ec",color:"#c62828",marginTop:4}}>{fmtNum(ret.total)} ج.م</span></div><button style={S.editBtn} onClick={()=>printRet(ret)}>🖨️</button></div>);
+      })}
+    </div>
+  );
+}
+
+// ── PURCHASES ──
+function PurchasesPage({data,update,showToast}){
+  const [showForm,setShowForm]=useState(false);
+  const [form,setForm]=useState({supplierId:"",date:today(),notes:"",items:[],paid:"0"});
+  const [prodSearch,setProdSearch]=useState("");
+  const lk=data.lookups||DEFAULT_LOOKUPS;
+  const pFiltered=prodSearch.length>0?data.products.filter(p=>p.code?.toLowerCase().includes(prodSearch.toLowerCase())||p.description?.includes(prodSearch)):[];
+  const addItem=(prod)=>{if(form.items.find(i=>i.productId===prod.id))return;setForm({...form,items:[...form.items,{productId:prod.id,code:prod.code,description:prod.description,typeId:prod.typeId,colorId:prod.colorId,sizeId:prod.sizeId,qty:1,costPrice:num(prod.costPrice)}]});setProdSearch("")};
+  const total=form.items.reduce((s,i)=>s+i.qty*i.costPrice,0);
+  const save=()=>{
+    if(form.items.length===0)return showToast("أضف صنفاً","error");
+    const serial=(data.purchases.length+1).toString().padStart(4,"0");
+    const sup=data.suppliers.find(s=>s.id===form.supplierId);
+    update("purchases",[...data.purchases,{id:gid(),serial,...form,total,paid:num(form.paid)}]);
+    update("products",data.products.map(p=>{const it=form.items.find(i=>i.productId===p.id);return it?{...p,stock:(num(p.stock))+it.qty}:p}));
+    if(num(form.paid)>0)update("treasury",[...data.treasury,{id:gid(),type:"out",amount:num(form.paid),date:form.date,note:`دفع لمورد${sup?` ${sup.name}`:""} فاتورة #${serial}`,category:"مشتريات"}]);
+    showToast("تم حفظ فاتورة الشراء ✅");
+    setShowForm(false);setForm({supplierId:"",date:today(),notes:"",items:[],paid:"0"});
+  };
+  const printP=(pur)=>{
+    const sup=data.suppliers.find(s=>s.id===pur.supplierId);
+    const win=window.open("","_blank");
+    win.document.write(`<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><style>body{font-family:Arial;direction:rtl;padding:20px;font-size:13px}table{width:100%;border-collapse:collapse;margin:10px 0}th{background:#1565c0;color:#fff;padding:8px;text-align:right}td{padding:7px;border-bottom:1px solid #eee}@media print{button{display:none}}</style></head><body>
+    <h2 style="text-align:center;color:#1565c0">فاتورة مشتريات #${pur.serial}</h2>
+    <p><b>المورد:</b> ${sup?.name||pur.supplierName||"—"} | <b>التاريخ:</b> ${fmtDate(pur.date)}</p>
+    <table><thead><tr><th>#</th><th>الصنف</th><th>اللون</th><th>المقاس</th><th>الكمية</th><th>التكلفة</th><th>الإجمالي</th></tr></thead><tbody>
+    ${pur.items.map((i,idx)=>`<tr><td>${idx+1}</td><td>${i.description}</td><td>${getLN(lk.colors,i.colorId)}</td><td>${getLN(lk.sizes,i.sizeId)}</td><td>${i.qty}</td><td>${fmtNum(i.costPrice)}</td><td>${fmtNum(i.qty*i.costPrice)}</td></tr>`).join("")}
+    </tbody></table>
+    <p style="font-weight:bold;color:#1565c0;font-size:15px">الإجمالي: ${fmtNum(pur.total)} ج.م</p>
+    <p>المدفوع: ${fmtNum(pur.paid||0)} ج.م | المتبقي: ${fmtNum(pur.total-(pur.paid||0))} ج.م</p>
+    <script>setTimeout(()=>window.print(),500);<\/script></body></html>`);
+    win.document.close();
+  };
+  return(
+    <div style={S.pageWrap}>
+      <div style={S.pageHeader}><h2 style={S.pageTitle}>المشتريات</h2><button style={S.addBtn} onClick={()=>setShowForm(true)}>+ فاتورة شراء</button></div>
+      {showForm&&(
+        <div style={S.formCard}>
+          <h3 style={S.formTitle}>فاتورة شراء جديدة</h3>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+            <div style={S.field}><label style={S.label}>المورد</label><select style={S.input} value={form.supplierId} onChange={e=>setForm({...form,supplierId:e.target.value})}><option value="">-- اختر مورد --</option>{data.suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+            <div style={S.field}><label style={S.label}>التاريخ</label><input style={S.input} type="date" value={form.date} onChange={e=>setForm({...form,date:e.target.value})}/></div>
+          </div>
+          <label style={S.label}>🔍 بحث عن صنف</label>
+          <input style={S.input} placeholder="الكود أو الوصف..." value={prodSearch} onChange={e=>setProdSearch(e.target.value)}/>
+          {pFiltered.length>0&&<div style={S.dropdown}>{pFiltered.map(p=><div key={p.id} style={S.dropdownItem} onClick={()=>addItem(p)}><b>{p.code}</b> — {p.description} | {getLN(lk.colors,p.colorId)}/{getLN(lk.sizes,p.sizeId)} | تكلفة: {fmtNum(p.costPrice)}</div>)}</div>}
+          {form.items.map((item,idx)=>(
+            <div key={idx} style={S.listRow}><div style={{flex:1}}>
+              <div style={{fontSize:13}}>{item.description} ({getLN(lk.colors,item.colorId)}/{getLN(lk.sizes,item.sizeId)})</div>
+              <div style={{display:"flex",gap:8,marginTop:4}}>
+                <input style={{...S.input,width:70,padding:"4px 8px"}} type="number" min="1" value={item.qty} onChange={e=>setForm({...form,items:form.items.map((it,i)=>i===idx?{...it,qty:num(e.target.value)}:it)})}/>
+                <input style={{...S.input,width:90,padding:"4px 8px"}} type="number" value={item.costPrice} onChange={e=>setForm({...form,items:form.items.map((it,i)=>i===idx?{...it,costPrice:num(e.target.value)}:it)})}/>
+                <span style={{alignSelf:"center",fontSize:12,color:"#1565c0"}}>{fmtNum(item.qty*item.costPrice)}</span>
+              </div>
+            </div><button style={S.delBtn} onClick={()=>setForm({...form,items:form.items.filter((_,i)=>i!==idx)})}>🗑️</button></div>
+          ))}
+          {form.items.length>0&&(
+            <div style={{marginTop:8}}>
+              <div style={{...S.totalRow,fontWeight:700,color:"#1565c0"}}><span>الإجمالي:</span><span>{fmtNum(total)} ج.م</span></div>
+              <div style={S.field}><label style={S.label}>المبلغ المدفوع الآن</label><input style={S.input} type="number" value={form.paid} onChange={e=>setForm({...form,paid:e.target.value})}/></div>
+            </div>
+          )}
+          <div style={S.field}><label style={S.label}>ملاحظات</label><input style={S.input} placeholder="ملاحظات..." value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/></div>
+          <div style={S.formBtns}><button style={S.saveBtn} onClick={save}>💾 حفظ</button><button style={S.cancelBtn} onClick={()=>{setShowForm(false);setForm({supplierId:"",date:today(),notes:"",items:[],paid:"0"})}}>إلغاء</button></div>
+        </div>
+      )}
+      {data.purchases.length===0&&<div style={S.empty}>لا توجد مشتريات</div>}
+      {[...data.purchases].reverse().map(pur=>{
+        const sup=data.suppliers.find(s=>s.id===pur.supplierId);
+        return(<div key={pur.id} style={S.listRow}><div style={{flex:1}}><div style={S.rowTitle}>مشتريات #{pur.serial}</div><div style={S.rowSub}>{sup?.name||"مورد غير محدد"} · {fmtDate(pur.date)}</div><div style={{display:"flex",gap:6,marginTop:4}}><span style={{...S.chip,background:"#e3f2fd",color:"#1565c0"}}>{fmtNum(pur.total)} ج.م</span>{(pur.total-(pur.paid||0))>0&&<span style={{...S.chip,background:"#fce4ec",color:"#c62828"}}>متبقي: {fmtNum(pur.total-(pur.paid||0))} ج.م</span>}</div></div><button style={S.editBtn} onClick={()=>printP(pur)}>🖨️</button></div>);
+      })}
+    </div>
+  );
+}
+
+// ── TREASURY ──
+function TreasuryPage({data,update,showToast}){
+  const [tab,setTab]=useState("overview");
+  const [expForm,setExpForm]=useState({amount:"",date:today(),description:"",category:"مصروف نثري"});
+  const [salForm,setSalForm]=useState({name:"",amount:"",date:today(),monthly:false,note:""});
+  const [showExpForm,setShowExpForm]=useState(false);
+  const [showSalForm,setShowSalForm]=useState(false);
+
+  const tIn=data.treasury.filter(t=>t.type==="in").reduce((s,t)=>s+num(t.amount),0);
+  const tOut=data.treasury.filter(t=>t.type==="out").reduce((s,t)=>s+num(t.amount),0);
+  const tSal=data.salaries.reduce((s,x)=>s+num(x.amount),0);
+  const salesCash=data.invoices.filter(i=>i.status!=="cancelled").reduce((s,i)=>s+num(i.paid),0);
+  const totalIn=tIn;
+  const totalOut=tOut+tSal;
+  const balance=totalIn-totalOut;
+
+  const addExpense=()=>{
+    if(!expForm.amount||!expForm.description)return showToast("أدخل المبلغ والوصف","error");
+    update("treasury",[...data.treasury,{id:gid(),type:"out",amount:num(expForm.amount),date:expForm.date,note:expForm.description,category:expForm.category}]);
+    showToast("تم تسجيل المصروف ✅");
+    setExpForm({amount:"",date:today(),description:"",category:"مصروف نثري"});setShowExpForm(false);
+  };
+
+  const addSalary=()=>{
+    if(!salForm.name||!salForm.amount)return showToast("أدخل الاسم والمبلغ","error");
+    update("salaries",[...data.salaries,{id:gid(),name:salForm.name,amount:num(salForm.amount),date:salForm.date,monthly:salForm.monthly,note:salForm.note}]);
+    update("treasury",[...data.treasury,{id:gid(),type:"out",amount:num(salForm.amount),date:salForm.date,note:`مرتب ${salForm.name}`,category:"مرتبات"}]);
+    showToast("تم تسجيل المرتب ✅");
+    setSalForm({name:"",amount:"",date:today(),monthly:false,note:""});setShowSalForm(false);
+  };
+
+  const addIncome=()=>{
+    const amt=prompt("أدخل مبلغ الوارد:");
+    const note=prompt("وصف الوارد:");
+    if(!amt||!note)return;
+    update("treasury",[...data.treasury,{id:gid(),type:"in",amount:num(amt),date:today(),note,category:"وارد"}]);
+    showToast("تم تسجيل الوارد ✅");
+  };
+
+  const printTreasury=()=>{
+    const win=window.open("","_blank");
+    const rows=[...data.treasury].reverse().map(t=>`<tr><td>${fmtDate(t.date)}</td><td>${t.note}</td><td>${t.category||""}</td><td style="color:${t.type==="in"?"green":"red"}">${t.type==="in"?"+ ":"- "}${fmtNum(t.amount)}</td></tr>`).join("");
+    const salRows=[...data.salaries].reverse().map(s=>`<tr><td>${fmtDate(s.date)}</td><td>مرتب ${s.name}${s.note?` — ${s.note}`:""}</td><td>مرتبات</td><td style="color:red">- ${fmtNum(s.amount)}</td></tr>`).join("");
+    win.document.write(`<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><style>body{font-family:Arial;direction:rtl;padding:20px;font-size:13px}table{width:100%;border-collapse:collapse;margin:10px 0}th{background:#1a237e;color:#fff;padding:8px;text-align:right}td{padding:7px;border-bottom:1px solid #eee}.summary{background:#f5f7ff;padding:12px;border-radius:8px;margin-bottom:14px}@media print{button{display:none}}</style></head><body>
+    <h2 style="text-align:center;color:#1a237e">تقرير الخزينة</h2>
+    <div class="summary">
+      <p><b>إجمالي الوارد:</b> ${fmtNum(tIn)} ج.م</p>
+      <p><b>إجمالي الصادر:</b> ${fmtNum(tOut)} ج.م</p>
+      <p><b>إجمالي المرتبات:</b> ${fmtNum(tSal)} ج.م</p>
+      <p style="font-size:16px;font-weight:bold;color:${balance>=0?"green":"red"}"><b>رصيد الخزينة:</b> ${fmtNum(balance)} ج.م</p>
+    </div>
+    <table><thead><tr><th>التاريخ</th><th>البيان</th><th>النوع</th><th>المبلغ</th></tr></thead><tbody>${rows}${salRows}</tbody></table>
+    <script>setTimeout(()=>window.print(),500);<\/script></body></html>`);
+    win.document.close();
+  };
+
+  return(
+    <div style={S.pageWrap}>
+      <h2 style={S.pageTitle}>الخزينة</h2>
+      <div style={S.tabBar}>
+        {["overview","expenses","salaries","movements"].map(t=>(<button key={t} style={{...S.tab,...(tab===t?S.tabActive:S.tabInactive)}} onClick={()=>setTab(t)}>{t==="overview"?"نظرة عامة":t==="expenses"?"المصروفات":t==="salaries"?"المرتبات":"الحركات"}</button>))}
+      </div>
+
+      {tab==="overview"&&(
+        <div>
+          <div style={S.formCard}>
+            {[
+              {label:"💰 إجمالي الوارد",val:tIn,color:"#27ae60"},
+              {label:"📤 إجمالي الصادر",val:tOut,color:"#e74c3c"},
+              {label:"👔 إجمالي المرتبات",val:tSal,color:"#8e44ad"},
+              {label:"🏦 رصيد الخزينة",val:balance,color:balance>=0?"#1565c0":"#e74c3c",big:true},
+            ].map(r=>(
+              <div key={r.label} style={{...S.totalRow,...(r.big?{fontWeight:700,fontSize:17,marginTop:8,borderTop:"2px solid #eee",paddingTop:8}:{})}}>
+                <span>{r.label}</span><span style={{color:r.color}}>{fmtNum(r.val)} ج.م</span>
+              </div>
+            ))}
+          </div>
+          <div style={{display:"flex",gap:8,margin:"0 12px"}}>
+            <button style={{...S.saveBtn,flex:1,fontSize:12}} onClick={addIncome}>+ وارد جديد</button>
+            <button style={{...S.saveBtn,flex:1,fontSize:12,background:"linear-gradient(135deg,#c62828,#b71c1c)"}} onClick={()=>setShowExpForm(true)}>+ مصروف</button>
+            <button style={{...S.editBtn,flex:1,fontSize:12,padding:"10px 0",borderRadius:10}} onClick={printTreasury}>🖨️ تقرير</button>
+          </div>
+        </div>
+      )}
+
+      {tab==="expenses"&&(
+        <div>
+          <div style={{margin:"0 12px 8px"}}><button style={{...S.saveBtn,width:"100%"}} onClick={()=>setShowExpForm(true)}>+ إضافة مصروف</button></div>
+          {showExpForm&&(
+            <div style={S.formCard}>
+              <h3 style={S.formTitle}>إضافة مصروف</h3>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+                <div style={S.field}><label style={S.label}>المبلغ</label><input style={S.input} type="number" placeholder="0.00" value={expForm.amount} onChange={e=>setExpForm({...expForm,amount:e.target.value})}/></div>
+                <div style={S.field}><label style={S.label}>التاريخ</label><input style={S.input} type="date" value={expForm.date} onChange={e=>setExpForm({...expForm,date:e.target.value})}/></div>
+              </div>
+              <div style={S.field}><label style={S.label}>النوع</label>
+                <select style={S.input} value={expForm.category} onChange={e=>setExpForm({...expForm,category:e.target.value})}>
+                  {["مصروف نثري","إيجار","كهرباء","مياه","نقل","صيانة","أخرى"].map(c=><option key={c}>{c}</option>)}
+                </select></div>
+              <div style={S.field}><label style={S.label}>الوصف *</label><textarea style={S.textarea} placeholder="اكتب تفاصيل المصروف هنا..." value={expForm.description} onChange={e=>setExpForm({...expForm,description:e.target.value})}/></div>
+              <div style={S.formBtns}><button style={S.saveBtn} onClick={addExpense}>💾 حفظ</button><button style={S.cancelBtn} onClick={()=>setShowExpForm(false)}>إلغاء</button></div>
+            </div>
+          )}
+          {data.treasury.filter(t=>t.type==="out"&&t.category!=="مرتبات"&&t.category!=="مشتريات"&&t.category!=="مبيعات").length===0&&<div style={S.empty}>لا توجد مصروفات</div>}
+          {[...data.treasury].filter(t=>t.type==="out"&&t.category!=="مرتبات"&&t.category!=="مشتريات").reverse().map(t=>(
+            <div key={t.id} style={S.listRow}>
+              <div style={{flex:1}}>
+                <div style={S.rowTitle}>{t.note}</div>
+                <div style={S.rowSub}>{fmtDate(t.date)} · {t.category}</div>
+              </div>
+              <span style={{...S.chip,background:"#fce4ec",color:"#c62828"}}>{fmtNum(t.amount)} ج.م</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab==="salaries"&&(
+        <div>
+          <div style={{margin:"0 12px 8px"}}><button style={{...S.saveBtn,width:"100%"}} onClick={()=>setShowSalForm(true)}>+ تسجيل مرتب</button></div>
+          {showSalForm&&(
+            <div style={S.formCard}>
+              <h3 style={S.formTitle}>تسجيل مرتب</h3>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+                <div style={S.field}><label style={S.label}>اسم الموظف</label><input style={S.input} placeholder="الاسم" value={salForm.name} onChange={e=>setSalForm({...salForm,name:e.target.value})}/></div>
+                <div style={S.field}><label style={S.label}>المبلغ</label><input style={S.input} type="number" placeholder="0.00" value={salForm.amount} onChange={e=>setSalForm({...salForm,amount:e.target.value})}/></div>
+                <div style={S.field}><label style={S.label}>التاريخ</label><input style={S.input} type="date" value={salForm.date} onChange={e=>setSalForm({...salForm,date:e.target.value})}/></div>
+                <div style={S.field}><label style={S.label}>ملاحظة</label><input style={S.input} placeholder="اختياري..." value={salForm.note} onChange={e=>setSalForm({...salForm,note:e.target.value})}/></div>
+              </div>
+              <div style={S.formBtns}><button style={S.saveBtn} onClick={addSalary}>💾 حفظ</button><button style={S.cancelBtn} onClick={()=>setShowSalForm(false)}>إلغاء</button></div>
+            </div>
+          )}
+          {data.salaries.length===0&&<div style={S.empty}>لا توجد مرتبات مسجلة</div>}
+          {[...data.salaries].reverse().map(s=>(
+            <div key={s.id} style={S.listRow}>
+              <div style={{flex:1}}>
+                <div style={S.rowTitle}>👔 {s.name}</div>
+                <div style={S.rowSub}>{fmtDate(s.date)}{s.note&&` · ${s.note}`}</div>
+              </div>
+              <span style={{...S.chip,background:"#f3e5f5",color:"#6a1b9a"}}>{fmtNum(s.amount)} ج.م</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab==="movements"&&(
+        <div>
+          {[...data.treasury].reverse().map(t=>(
+            <div key={t.id} style={S.listRow}>
+              <div style={{flex:1}}>
+                <div style={S.rowTitle}>{t.note}</div>
+                <div style={S.rowSub}>{fmtDate(t.date)} · {t.category}</div>
+              </div>
+              <span style={{...S.chip,background:t.type==="in"?"#e8f5e9":"#fce4ec",color:t.type==="in"?"#2e7d32":"#c62828"}}>
+                {t.type==="in"?"+ ":"- "}{fmtNum(t.amount)} ج.م
+              </span>
+            </div>
+          ))}
+          {data.treasury.length===0&&<div style={S.empty}>لا توجد حركات</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── REPORTS ──
+function ReportsPage({data}){
+  const [type,setType]=useState("profit");
+  const lk=data.lookups||DEFAULT_LOOKUPS;
+  const act=data.invoices.filter(i=>i.status!=="cancelled");
+  const tS=act.reduce((s,i)=>s+num(i.total),0);
+  const tR=data.returns.reduce((s,r)=>s+num(r.total),0);
+  const tP=data.purchases.reduce((s,p)=>s+num(p.total),0);
+  const tD=data.deprecations.reduce((s,d)=>s+num(d.costTotal),0);
+  const tOut=data.treasury.filter(t=>t.type==="out"&&t.category!=="مشتريات").reduce((s,t)=>s+num(t.amount),0);
+  const tSal=data.salaries.reduce((s,x)=>s+num(x.amount),0);
+  const profit=tS-tR-tP-tD;
+
+  const statsByKey=(keyName)=>{
+    const map={};
+    act.forEach(inv=>inv.items?.forEach(item=>{
+      const k=getLN(keyName==="typeId"?lk.types:keyName==="colorId"?lk.colors:lk.sizes,item[keyName]);
+      if(!map[k])map[k]={qty:0,total:0};
+      map[k].qty+=item.qty||0;map[k].total+=(item.qty||0)*(item.price||0);
+    }));
+    return Object.entries(map).sort((a,b)=>b[1].total-a[1].total);
+  };
+
+  const printReport=()=>{
+    const win=window.open("","_blank");let content="";
+    if(type==="profit"){
+      content=`<h2>تقرير الأرباح والخسائر</h2>
+      <table><thead><tr><th>البيان</th><th>القيمة (ج.م)</th></tr></thead><tbody>
+      <tr><td>إجمالي المبيعات</td><td style="color:green">${fmtNum(tS)}</td></tr>
+      <tr><td>مرتجعات المبيعات</td><td style="color:red">- ${fmtNum(tR)}</td></tr>
+      <tr><td>إجمالي المشتريات</td><td style="color:red">- ${fmtNum(tP)}</td></tr>
+      <tr><td>الإهلاك</td><td style="color:red">- ${fmtNum(tD)}</td></tr>
+      <tr style="background:#e8f5e9"><td><b>صافي الربح</b></td><td style="color:${profit>=0?"green":"red"}"><b>${fmtNum(profit)}</b></td></tr>
+      </tbody></table>`;
+    } else if(type==="treasury"){
+      const tIn=data.treasury.filter(t=>t.type==="in").reduce((s,t)=>s+num(t.amount),0);
+      const tOutAll=data.treasury.filter(t=>t.type==="out").reduce((s,t)=>s+num(t.amount),0);
+      const bal=tIn-tOutAll-tSal;
+      content=`<h2>تقرير الخزينة</h2>
+      <table><thead><tr><th>البيان</th><th>القيمة (ج.م)</th></tr></thead><tbody>
+      <tr><td>إجمالي الوارد</td><td style="color:green">${fmtNum(tIn)}</td></tr>
+      <tr><td>إجمالي الصادر</td><td style="color:red">- ${fmtNum(tOutAll)}</td></tr>
+      <tr><td>المرتبات</td><td style="color:red">- ${fmtNum(tSal)}</td></tr>
+      <tr style="background:#e3f2fd"><td><b>رصيد الخزينة</b></td><td style="color:${bal>=0?"green":"red"}"><b>${fmtNum(bal)}</b></td></tr>
+      </tbody></table>
+      <h3>تفاصيل الحركات</h3>
+      <table><thead><tr><th>التاريخ</th><th>البيان</th><th>النوع</th><th>المبلغ</th></tr></thead><tbody>
+      ${[...data.treasury].reverse().map(t=>`<tr><td>${fmtDate(t.date)}</td><td>${t.note}</td><td>${t.category||""}</td><td style="color:${t.type==="in"?"green":"red"}">${t.type==="in"?"+ ":"- "}${fmtNum(t.amount)}</td></tr>`).join("")}
+      </tbody></table>`;
+    } else if(type==="byType"){
+      const st=statsByKey("typeId");
+      content=`<h2>تقرير المبيعات حسب النوع</h2><table><thead><tr><th>النوع</th><th>القطع</th><th>الإجمالي</th></tr></thead><tbody>${st.map(([k,v])=>`<tr><td>${k}</td><td>${v.qty}</td><td>${fmtNum(v.total)}</td></tr>`).join("")}</tbody></table>`;
+    } else if(type==="byColor"){
+      const st=statsByKey("colorId");
+      content=`<h2>تقرير المبيعات حسب اللون</h2><table><thead><tr><th>اللون</th><th>القطع</th><th>الإجمالي</th></tr></thead><tbody>${st.map(([k,v])=>`<tr><td>${k}</td><td>${v.qty}</td><td>${fmtNum(v.total)}</td></tr>`).join("")}</tbody></table>`;
+    } else if(type==="bySize"){
+      const st=statsByKey("sizeId");
+      content=`<h2>تقرير المبيعات حسب المقاس</h2><table><thead><tr><th>المقاس</th><th>القطع</th><th>الإجمالي</th></tr></thead><tbody>${st.map(([k,v])=>`<tr><td>${k}</td><td>${v.qty}</td><td>${fmtNum(v.total)}</td></tr>`).join("")}</tbody></table>`;
+    } else if(type==="customers"){
+      content=`<h2>كشف حساب العملاء</h2><table><thead><tr><th>العميل</th><th>الهاتف</th><th>المبيعات</th><th>المرتجعات</th><th>المدفوع</th><th>الرصيد</th></tr></thead><tbody>
+      ${data.customers.map(c=>{
+        const cs=data.invoices.filter(i=>i.customerId===c.id&&i.status!=="cancelled").reduce((s,i)=>s+num(i.total),0);
+        const cr=data.returns.filter(r=>r.customerId===c.id).reduce((s,r)=>s+num(r.total),0);
+        const cp=data.invoices.filter(i=>i.customerId===c.id&&i.status!=="cancelled").reduce((s,i)=>s+num(i.paid),0)+data.payments.filter(p=>p.customerId===c.id).reduce((s,p)=>s+num(p.amount),0);
+        const bal=num(c.balance)+cs-cr-cp;
+        return`<tr><td>${c.name}</td><td>${c.phone||"—"}</td><td>${fmtNum(cs)}</td><td>${fmtNum(cr)}</td><td>${fmtNum(cp)}</td><td style="color:${bal>0?"red":"green"};font-weight:bold">${fmtNum(bal)}</td></tr>`;
+      }).join("")}</tbody></table>`;
+    } else if(type==="stock"){
+      content=`<h2>تقرير المخزون</h2><table><thead><tr><th>الكود</th><th>الوصف</th><th>النوع</th><th>اللون</th><th>المقاس</th><th>الكمية</th><th>التكلفة</th><th>البيع</th></tr></thead><tbody>
+      ${data.products.map(p=>`<tr><td>${p.code}</td><td>${p.description}</td><td>${getLN(lk.types,p.typeId)}</td><td>${getLN(lk.colors,p.colorId)}</td><td>${getLN(lk.sizes,p.sizeId)}</td><td>${p.stock||0}</td><td>${fmtNum(p.costPrice)}</td><td>${fmtNum(p.salePrice)}</td></tr>`).join("")}</tbody></table>`;
+    }
+    win.document.write(`<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><style>body{font-family:Arial;direction:rtl;padding:24px;font-size:13px}h2{text-align:center;color:#1a237e;margin-bottom:16px}table{width:100%;border-collapse:collapse;margin-top:12px}th{background:#1a237e;color:#fff;padding:9px 8px;text-align:right}td{padding:8px;border-bottom:1px solid #eee}@media print{button{display:none}}</style></head><body>
+    <p style="text-align:center;color:#888">تاريخ التقرير: ${fmtDate(today())}</p>${content}
+    <script>setTimeout(()=>window.print(),500);<\/script></body></html>`);
+    win.document.close();
+  };
+
+  const reports=[
+    {id:"profit",label:"الأرباح",icon:"📈",color:"#27ae60"},
+    {id:"treasury",label:"الخزينة",icon:"🏦",color:"#1565c0"},
+    {id:"byType",label:"حسب النوع",icon:"👕",color:"#6a1b9a"},
+    {id:"byColor",label:"حسب اللون",icon:"🎨",color:"#00838f"},
+    {id:"bySize",label:"حسب المقاس",icon:"📏",color:"#558b2f"},
+    {id:"customers",label:"كشف العملاء",icon:"👥",color:"#e65100"},
+    {id:"stock",label:"المخزون",icon:"🗂️",color:"#00695c"},
+  ];
+
+  const previewStats=["byType","byColor","bySize"].includes(type)?statsByKey(type==="byType"?"typeId":type==="byColor"?"colorId":"sizeId"):null;
+
+  return(
+    <div style={S.pageWrap}>
+      <h2 style={S.pageTitle}>التقارير</h2>
+      <div style={{...S.formCard,background:"linear-gradient(135deg,#e8f5e9,#e3f2fd)",marginBottom:8}}>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+          <div style={{textAlign:"center"}}><div style={{fontSize:20,fontWeight:700,color:"#27ae60"}}>{fmtNum(tS)}</div><div style={{fontSize:11,color:"#666"}}>إجمالي المبيعات</div></div>
+          <div style={{textAlign:"center"}}><div style={{fontSize:20,fontWeight:700,color:profit>=0?"#27ae60":"#c62828"}}>{fmtNum(profit)}</div><div style={{fontSize:11,color:"#666"}}>صافي الربح</div></div>
+        </div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:6,margin:"0 12px 12px"}}>
+        {reports.map(r=>(
+          <button key={r.id} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"10px 4px",borderRadius:12,border:`2px solid ${r.color}`,cursor:"pointer",background:type===r.id?r.color:"#fff",color:type===r.id?"#fff":r.color,fontSize:11,fontWeight:600}} onClick={()=>setType(r.id)}>
+            <span style={{fontSize:18}}>{r.icon}</span>{r.label}
+          </button>
+        ))}
+      </div>
+      {previewStats&&previewStats.length>0&&(
+        <div style={{...S.formCard,marginBottom:8}}>
+          <h3 style={{...S.formTitle,marginBottom:8}}>الأكثر مبيعاً</h3>
+          {previewStats.slice(0,5).map(([k,v])=>(
+            <div key={k} style={{marginBottom:8}}>
+              <div style={{display:"flex",justifyContent:"space-between",fontSize:13,marginBottom:3}}><span style={{fontWeight:600}}>{k}</span><span style={{color:"#27ae60"}}>{fmtNum(v.total)} ج.م · {v.qty} قطعة</span></div>
+              <div style={{background:"#eee",borderRadius:4,height:6}}><div style={{background:"#1a237e",height:6,borderRadius:4,width:`${Math.min(100,(v.total/(previewStats[0]?.[1]?.total||1))*100)}%`}}/></div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div style={{margin:"0 12px"}}>
+        <button style={{...S.saveBtn,width:"100%"}} onClick={printReport}>🖨️ طباعة PDF — {reports.find(r=>r.id===type)?.label}</button>
+      </div>
+    </div>
+  );
+}
+
+// ── SETTINGS ──
+function SettingsPage({data,update,showToast}){
+  const [shopName,setShopName]=useState(data.settings.shopName);
+  const [ownerPhone,setOwnerPhone]=useState(data.settings.ownerPhone||"");
+  const [tab,setTab]=useState("types");
+  const [newVal,setNewVal]=useState("");
+  const lk=data.lookups||DEFAULT_LOOKUPS;
+  const cfg={types:{label:"الأنواع",icon:"👕"},colors:{label:"الألوان",icon:"🎨"},sizes:{label:"المقاسات",icon:"📏"}};
+  const addLookup=()=>{
+    const t=newVal.trim();if(!t)return;
+    const cur=lk[tab]||[];
+    if(cur.find(x=>x.name===t))return showToast("موجود مسبقاً","error");
+    update("lookups",{...lk,[tab]:[...cur,{id:gid(),name:t}]});
+    setNewVal("");showToast("تم الإضافة ✅");
+  };
+  const backup=()=>{
+    const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`clothing_backup_${today()}.json`;a.click();
+    showToast("تم تصدير النسخة الاحتياطية ✅");
+  };
+  const restore=(e)=>{
+    const file=e.target.files[0];if(!file)return;
+    const reader=new FileReader();
+    reader.onload=(ev)=>{try{const p=JSON.parse(ev.target.result);if(p.products&&p.invoices){localStorage.setItem("clothingApp_v3",ev.target.result);window.location.reload()}else showToast("ملف غير صالح","error")}catch{showToast("خطأ","error")}};
+    reader.readAsText(file);
+  };
+  return(
+    <div style={S.pageWrap}>
+      <h2 style={S.pageTitle}>الإعدادات</h2>
+      <div style={S.formCard}>
+        <h3 style={S.formTitle}>⚙️ بيانات المتجر</h3>
+        <div style={S.field}><label style={S.label}>اسم المتجر</label><input style={S.input} value={shopName} onChange={e=>setShopName(e.target.value)}/></div>
+        <div style={S.field}><label style={S.label}>رقم الهاتف (يظهر في الفواتير)</label><input style={S.input} type="tel" value={ownerPhone} onChange={e=>setOwnerPhone(e.target.value)}/></div>
+        <button style={S.saveBtn} onClick={()=>{update("settings",{...data.settings,shopName,ownerPhone});showToast("تم الحفظ ✅")}}>💾 حفظ</button>
+      </div>
+      <div style={S.formCard}>
+        <h3 style={S.formTitle}>🗂️ إدارة القوائم</h3>
+        <div style={{display:"flex",gap:6,marginBottom:12}}>
+          {Object.entries(cfg).map(([key,c])=>(
+            <button key={key} style={{flex:1,padding:"8px 4px",borderRadius:10,border:"2px solid #1a237e",fontSize:12,fontWeight:700,cursor:"pointer",background:tab===key?"#1a237e":"#fff",color:tab===key?"#fff":"#1a237e"}} onClick={()=>{setTab(key);setNewVal("")}}>{c.icon} {c.label}</button>
+          ))}
+        </div>
+        <div style={{display:"flex",gap:8,marginBottom:10}}>
+          <input style={{...S.input,flex:1}} placeholder="أضف عنصر جديد..." value={newVal} onChange={e=>setNewVal(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addLookup()}/>
+          <button style={{...S.addBtn,flexShrink:0}} onClick={addLookup}>+ إضافة</button>
+        </div>
+        <div style={{maxHeight:200,overflowY:"auto"}}>
+          {(lk[tab]||[]).length===0&&<div style={{color:"#bbb",textAlign:"center",padding:12}}>لا توجد عناصر</div>}
+          {(lk[tab]||[]).map(item=>(
+            <div key={item.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"7px 4px",borderBottom:"1px solid #f0f0f0"}}>
+              <span style={{fontSize:14}}>{item.name}</span>
+              <button style={{...S.delBtn,padding:"4px 8px"}} onClick={()=>update("lookups",{...lk,[tab]:(lk[tab]||[]).filter(x=>x.id!==item.id)})}>🗑️</button>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={S.formCard}>
+        <h3 style={S.formTitle}>💾 النسخة الاحتياطية</h3>
+        <button style={{...S.saveBtn,width:"100%",marginBottom:8}} onClick={backup}>⬇️ تصدير نسخة احتياطية</button>
+        <label style={{...S.saveBtn,width:"100%",display:"block",textAlign:"center",cursor:"pointer",padding:"11px 0"}}>⬆️ استيراد نسخة احتياطية<input type="file" accept=".json" onChange={restore} style={{display:"none"}}/></label>
+      </div>
+      <div style={S.formCard}>
+        <h3 style={S.formTitle}>📊 إحصائيات</h3>
+        {[["👕 الأصناف",data.products.length],["👥 العملاء",data.customers.length],["🏭 الموردون",data.suppliers.length],["🧾 الفواتير",data.invoices.length],["↩️ المرتجعات",data.returns.length],["📦 المشتريات",data.purchases.length]].map(([l,v])=>(
+          <div key={l} style={S.totalRow}><span>{l}</span><span style={{fontWeight:700}}>{v}</span></div>
+        ))}
+      </div>
+      <div style={{...S.formCard,border:"2px solid #ffcdd2"}}>
+        <h3 style={{...S.formTitle,color:"#c62828"}}>⚠️ خطر</h3>
+        <button style={{...S.delBtn,width:"100%",padding:12,borderRadius:10,fontSize:14}} onClick={()=>{if(window.confirm("⚠️ حذف جميع البيانات؟")){localStorage.removeItem("clothingApp_v3");window.location.reload()}}}>🗑️ حذف جميع البيانات</button>
+      </div>
+    </div>
+  );
+}
+
+const root=ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App/>);
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}
+</script>
+</body>
+</html>
